@@ -26,21 +26,25 @@ export default async function handler(req, res) {
   const input = parseInput(req.body);
   if (input.error) return fail(res, 400, input.error, 'input');
 
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) { console.error('ANTHROPIC_API_KEY is not set'); return fail(res, 500, 'Server is not configured.', 'config'); }
+  const key = process.env.LLM_API_KEY;
+  const base = (process.env.LLM_BASE_URL || '').replace(/\/+$/, '');
+  const model = process.env.LLM_MODEL;
+  if (!key || !base || !model) { console.error('LLM_API_KEY, LLM_BASE_URL or LLM_MODEL is not set'); return fail(res, 500, 'Server is not configured.', 'config'); }
 
   // 4. Call the provider with a timeout. Never log the key or full provider responses.
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 25000);
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetch(`${base}/chat/completions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({
-        model: process.env.LLM_MODEL || 'claude-haiku-5-5',
+        model,
         max_tokens: 3000,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: buildPrompt(input) }],
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildPrompt(input) },
+        ],
       }),
       signal: ctrl.signal,
     });
@@ -49,7 +53,7 @@ export default async function handler(req, res) {
       return fail(res, r.status === 429 ? 503 : 502, 'The question generator is busy or unavailable. Try again shortly.', 'provider');
     }
     const data = await r.json();
-    const raw = data?.content?.find((c) => c.type === 'text')?.text;
+    const raw = data?.choices?.[0]?.message?.content;
     try {
       return res.status(200).json({ questions: parseQuestions(raw, input.count) });
     } catch (e) {
