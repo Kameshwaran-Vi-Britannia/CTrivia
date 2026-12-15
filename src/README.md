@@ -15,7 +15,7 @@ Built as a club showcase project for AI API usage and cloud engineering.
 
 ## Architecture
 ```
-Browser (Vite, vanilla JS)
+Browser (Vite,JS)
   |-- Firebase Auth: sign in, returns an ID token
   |-- Firestore: scores and history (owner-only rules)
   '-- POST /api/generate-questions (Vercel serverless function)
