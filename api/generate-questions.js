@@ -49,7 +49,8 @@ export default async function handler(req, res) {
       signal: ctrl.signal,
     });
     if (!r.ok) {
-      console.error('LLM provider status', r.status);
+      const detail = (await r.text().catch(() => '')).slice(0, 300);
+      console.error('LLM provider status', r.status, detail);
       return fail(res, r.status === 429 ? 503 : 502, 'The question generator is busy or unavailable. Try again shortly.', 'provider');
     }
     const data = await r.json();
