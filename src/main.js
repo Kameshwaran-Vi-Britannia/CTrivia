@@ -62,18 +62,21 @@ const select = (id, opts, def) =>
 function setupView(msg = '', prefill = '') {
   const topic = h('input', { id: 'topic', minlength: '2', maxlength: '60', required: true, value: prefill, placeholder: 'e.g. Indian cricket, the solar system' });
   const diff = select('diff', ['easy', 'medium', 'hard'], 'medium');
-  const count = select('count', [5, 8, 10], 5);
+  const count = h('input', { id: 'count', type: 'number', min: '1', max: '10', value: '5', inputmode: 'numeric', required: true });
   const status = h('p', { class: 'msg', role: 'status', 'aria-live': 'polite' }, msg);
   const go = h('button', { type: 'submit' }, 'Start game');
   const history = h('ul', { class: 'history' }, h('li', {}, 'Loading history…'));
+  const stats = h('p', { class: 'meta' });
 
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault();
+      const n = Number(count.value);
+      if (!Number.isInteger(n) || n < 1 || n > 10) { status.textContent = 'Choose 1 to 10 questions.'; return; }
       go.disabled = true;
       status.textContent = 'Writing your questions. This can take up to 30 seconds.';
       try {
-        const questions = await generateQuestions(user, { topic: topic.value, difficulty: diff.value, count: Number(count.value) });
+        const questions = await generateQuestions(user, { topic: topic.value, difficulty: diff.value, count: n });
         playView({ topic: topic.value.trim(), difficulty: diff.value, questions });
       } catch (err) {
         setupView(err.message, topic.value);
@@ -87,30 +90,38 @@ function setupView(msg = '', prefill = '') {
     go, status);
 
   show(header(), h('section', {}, h('h2', {}, 'New game'), form),
-    h('section', {}, h('h2', {}, 'Recent games'), history));
+    h('section', {}, h('h2', {}, 'Recent games'), stats, history));
 
   loadHistory(user.uid)
-    .then((list) => history.replaceChildren(...(list.length
-      ? list.map((g) => h('li', {}, `${g.topic}, ${g.difficulty}: ${g.score}/${g.total}`))
-      : [h('li', {}, 'No games yet. Play one above.')])))
+    .then((list) => {
+      history.replaceChildren(...(list.length
+        ? list.map((g) => h('li', {}, `${g.topic}, ${g.difficulty}: ${g.score}/${g.total}`))
+        : [h('li', {}, 'No games yet. Play one above.')]));
+      const asked = list.reduce((a, g) => a + g.total, 0);
+      if (asked) {
+        const pct = (g) => Math.round((100 * g.score) / g.total);
+        stats.textContent = `Last ${list.length} games: ${Math.round((100 * list.reduce((a, g) => a + g.score, 0)) / asked)}% correct, best ${Math.max(...list.map(pct))}%`;
+      }
+    })
     .catch(() => history.replaceChildren(h('li', {}, 'Could not load history.')));
 }
 
 function playView(g) {
   let i = 0, score = 0;
+  const missed = [];
   const n = g.questions.length;
   const step = () => {
     const q = g.questions[i];
     let locked = false;
     const fb = h('p', { class: 'fb', role: 'status', 'aria-live': 'polite' });
-    const next = h('button', { hidden: true, onclick: () => (++i < n ? step() : resultView(g, score)) },
+    const next = h('button', { hidden: true, onclick: () => (++i < n ? step() : resultView(g, score, missed)) },
       i === n - 1 ? 'See score' : 'Next question');
     const btns = q.options.map((text, idx) => h('button', {
       class: 'opt',
       onclick: () => {
         if (locked) return;
         locked = true;
-        if (idx === q.answer) score++;
+        if (idx === q.answer) score++; else missed.push({ q, picked: idx });
         btns.forEach((b, j) => {
           b.disabled = true;
           if (j === q.answer) b.classList.add('right');
@@ -128,13 +139,21 @@ function playView(g) {
   step();
 }
 
-async function resultView(g, score) {
+async function resultView(g, score, missed = []) {
   const total = g.questions.length;
   const st = h('p', { role: 'status', 'aria-live': 'polite' }, 'Saving your score…');
+  const review = missed.length
+    ? h('section', {}, h('h2', {}, `Review: ${missed.length} to revisit`),
+        h('ol', { class: 'review' }, missed.map(({ q, picked }) => h('li', {},
+          h('strong', {}, q.question),
+          h('div', { class: 'wrong-a' }, `Your answer: ${q.options[picked]}`),
+          h('div', { class: 'right-a' }, `Correct: ${q.options[q.answer]}`),
+          h('div', { class: 'meta' }, q.explanation)))))
+    : h('p', { class: 'meta' }, 'Perfect round. Nothing to review.');
   show(header(), h('section', {},
     h('h2', {}, 'Final score'), h('p', { class: 'score' }, `${score}/${total}`),
     h('p', {}, `${g.topic}, ${g.difficulty}`), st,
-    h('button', { onclick: () => setupView() }, 'Play again')));
+    h('button', { onclick: () => setupView('', g.topic) }, 'Play again')), review);
   try {
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 8000));
     await Promise.race([saveGame(user.uid, { topic: g.topic, difficulty: g.difficulty, total, score }), timeout]);
