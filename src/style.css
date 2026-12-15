@@ -1,0 +1,29 @@
+:root {
+  --board: #16302b; --panel: #1f3d36; --line: #3b5f56; --chalk: #f1f4ee;
+  --yellow: #f2c14e; --right: #7bd389; --wrong: #ff8a7a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--board); color: var(--chalk); font: 1.05rem/1.5 system-ui, sans-serif; }
+main { max-width: 38rem; margin: 0 auto; padding: 1rem; outline: none; }
+h1, h2 { font-family: Rockwell, "Roboto Slab", Georgia, serif; margin: 0; }
+h1 { font-size: 1.8rem; color: var(--yellow); }
+h2 { font-size: 1.35rem; margin-bottom: .75rem; }
+header { display: flex; justify-content: space-between; align-items: center; padding: .5rem 0 1rem; border-bottom: 2px dashed var(--line); margin-bottom: 1rem; }
+section { background: var(--panel); border-radius: .75rem; padding: 1.25rem; margin-bottom: 1rem; }
+label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+input, select { width: 100%; padding: .7rem; border-radius: .5rem; border: 2px solid var(--line); background: var(--board); color: inherit; font: inherit; }
+button { min-height: 2.75rem; padding: .6rem 1.1rem; border-radius: .5rem; border: 2px solid var(--yellow); background: var(--yellow); color: #1a1a1a; font: inherit; font-weight: 700; cursor: pointer; margin-top: 1rem; }
+button.ghost { background: transparent; color: var(--chalk); border-color: var(--line); }
+button.wide { width: 100%; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--chalk); outline-offset: 2px; }
+.row { display: flex; gap: .75rem; flex-wrap: wrap; } .row > * { flex: 1 1 8rem; }
+.opts { display: grid; gap: .6rem; }
+.opt { width: 100%; text-align: left; margin: 0; background: var(--board); color: var(--chalk); border-color: var(--line); font-weight: 500; }
+.opt.right { border-color: var(--right); color: var(--right); opacity: 1; }
+.opt.wrong { border-color: var(--wrong); color: var(--wrong); opacity: 1; }
+.meta, .msg { color: #c9d6cf; } .msg { min-height: 1.5em; }
+.score { font: 700 3.5rem Rockwell, Georgia, serif; color: var(--yellow); margin: .25rem 0; }
+.history { padding-left: 1.2rem; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { button { transition: transform .1s; } button:active { transform: scale(.98); } }

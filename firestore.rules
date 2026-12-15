@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validGame(d) {
+      return d.keys().hasOnly(['topic', 'difficulty', 'total', 'score', 'createdAt'])
+        && d.keys().hasAll(['topic', 'difficulty', 'total', 'score', 'createdAt'])
+        && d.topic is string && d.topic.size() >= 2 && d.topic.size() <= 60
+        && d.difficulty in ['easy', 'medium', 'hard']
+        && d.total is int && d.total >= 1 && d.total <= 10
+        && d.score is int && d.score >= 0 && d.score <= d.total
+        && d.createdAt == request.time;
+    }
+
+    // Each player reads and creates only their own game records. Records are immutable.
+    match /users/{uid}/games/{gameId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+                    && validGame(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Everything else is denied by default.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
